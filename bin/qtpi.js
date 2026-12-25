@@ -30,6 +30,10 @@ import {
   removePidFile,
   gatewayStatus,
 } from '../src/gateway/server.js';
+import * as cronStore from '../src/cron/store.js';
+import { parseSchedule } from '../src/cron/spec.js';
+import { runJob } from '../src/cron/runner.js';
+import { readRuns, formatRuns } from '../src/cron/log.js';
 
 const program = new Command();
 
@@ -342,5 +346,34 @@ gateway
     }
   });
 
+
+// Cron specs are edited here; timer execution belongs to the gateway process.
+const cronCmd = program.command('cron').description('Manage scheduled gateway jobs');
+cronCmd.command('add').description('Add a scheduled command').requiredOption('--spec <schedule>', 'daily at 9:00, every 30m, or a five-field cron expression').requiredOption('--cmd <command>', 'QTPi CLI command to run').option('--tz <timezone>', 'IANA time zone', 'UTC').option('--channel <name>', 'Delivery channel name').option('--target <id>', 'Channel recipient/target').action(async (options) => {
+  try {
+    parseSchedule(options.spec, options.tz);
+    const job = await cronStore.upsert({ schedule: options.spec, cmd: options.cmd, tz: options.tz, channel: options.channel, channelTarget: options.target });
+    console.log(JSON.stringify(job, null, 2));
+  } catch (error) { console.error(chalk.red(error.message)); process.exitCode = 1; }
+});
+cronCmd.command('list').description('List cron jobs').action(async () => console.log(JSON.stringify(await cronStore.list(), null, 2)));
+cronCmd.command('remove <id>').description('Remove a cron job').action(async (id) => {
+  if (!await cronStore.remove(id)) { console.error(chalk.red(`Unknown cron job: ${id}`)); process.exitCode = 1; return; }
+  console.log(`Removed cron job ${id}.`);
+});
+for (const [verb, enabled] of [['enable', true], ['disable', false]]) cronCmd.command(`${verb} <id>`).description(`${verb[0].toUpperCase()}${verb.slice(1)} a cron job`).action(async (id) => {
+  const job = await cronStore.setEnabled(id, enabled);
+  if (!job) { console.error(chalk.red(`Unknown cron job: ${id}`)); process.exitCode = 1; return; }
+  console.log(JSON.stringify(job, null, 2));
+});
+cronCmd.command('log').description('Show cron run history').option('--job <id>', 'Filter by job ID').option('--status <status>', 'Filter by status').option('--limit <count>', 'Maximum entries', '20').action(async (options) => {
+  console.log(formatRuns(await readRuns({ jobId: options.job, status: options.status, limit: Number(options.limit) })));
+});
+cronCmd.command('run <id>').description('Run a cron job now (manual fire)').action(async (id) => {
+  const job = await cronStore.get(id);
+  if (!job) { console.error(chalk.red(`Unknown cron job: ${id}`)); process.exitCode = 1; return; }
+  const result = await runJob(job, null);
+  if (result.status !== 'ok') process.exitCode = 1;
+});
 
 program.parse();

@@ -26,6 +26,7 @@ import { createRuntime } from '../runtime/createRuntime.js';
 import { createChannelRenderer } from '../channels/Channel.js';
 import { createChannel, resolveEnabledChannels } from '../channels/registry.js';
 import { createSessionManager } from './sessions.js';
+import { createCronScheduler } from '../cron/scheduler.js';
 
 
 // ─────────────────────────────────────────────────────────────
@@ -90,6 +91,7 @@ export function createGateway({ workingDir, configWrapper, renderer, options = {
   });
 
   const channels = new Map();
+  const cron = options.cronScheduler || createCronScheduler();
   let started = false;
 
   // Build the constructor options for a named channel from config.
@@ -158,11 +160,14 @@ export function createGateway({ workingDir, configWrapper, renderer, options = {
       channels.set(name, channel);
     }
 
+    await cron.start(gateway);
+
     started = true;
     return gateway;
   }
 
   async function stop() {
+    cron.stop();
     for (const channel of channels.values()) {
       try {
         await channel.stop();
@@ -179,6 +184,7 @@ export function createGateway({ workingDir, configWrapper, renderer, options = {
       started,
       channels: [...channels.keys()],
       sessions: sessions.stats(),
+      cron: cron.status(),
     };
   }
 
