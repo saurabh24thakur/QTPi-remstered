@@ -23,6 +23,11 @@ import { resolveJobs } from '../src/automation/jobStore.js';
 import { createVectorStore } from '../src/rag/VectorStore.js';
 import { indexRepository } from '../src/rag/Indexer.js';
 import { createProvider } from '../src/providers/ProviderFactory.js';
+import { approve as approveApplication, intake as intakeApplication, prep as prepApplication, queue as queueApplications, scan as scanApplications } from '../src/jobapply/pipeline.js';
+import { loadJobs as loadApplicationJobs } from '../src/jobapply/store.js';
+import { scoreFit } from '../src/jobapply/fit.js';
+import { profile as applicationProfile } from '../src/jobapply/prepare.js';
+import { runApplication } from '../src/jobapply/run.js';
 
 import { spawn, execFile } from 'child_process';
 import { fileURLToPath } from 'url';
@@ -548,5 +553,43 @@ jobsCmd
 
     try { await runtime.agent.endSession(); } catch { /* best-effort */ }
   });
+
+// Human reviewed job application preparation. Portal submission is never automated.
+const applyCmd = program.command('apply').description('Search, score, queue and prepare job applications for human review');
+applyCmd.command('add').description('Add and score a job card').option('--json <card>', 'Job card as JSON').option('--url <url>', 'Job posting URL (best-effort intake)').action(async (options) => {
+  try {
+    if (!options.json && !options.url) throw new Error('Provide --json or --url.');
+    const result = options.json ? await intakeApplication(JSON.parse(options.json)) : await scanApplications({ url: options.url });
+    console.log(JSON.stringify(result, null, 2));
+  } catch (error) { console.error(chalk.red(error.message)); process.exitCode = 1; }
+});
+applyCmd.command('scan').description('Intake and score a job, or list configured sources').option('--json <card>', 'Job card as JSON').option('--url <url>', 'Job posting URL (best-effort intake)').action(async (options) => {
+  try { console.log(JSON.stringify(await scanApplications(options), null, 2)); }
+  catch (error) { console.error(chalk.red(error.message)); process.exitCode = 1; }
+});
+applyCmd.command('list').description('List tracked jobs').action(async () => console.log(JSON.stringify(await loadApplicationJobs(), null, 2)));
+applyCmd.command('fit <id>').description('Show deterministic fit score and reasons').action(async (id) => {
+  const job = (await loadApplicationJobs()).find((entry) => entry.id === id);
+  if (!job) { console.error(chalk.red(`Unknown job id: ${id}`)); process.exitCode = 1; return; }
+  const fit = scoreFit(job, applicationProfile); console.log(JSON.stringify(fit, null, 2));
+});
+applyCmd.command('queue').description('Rank tracked jobs by fit').option('--json', 'Emit JSON').action(async () => console.log(JSON.stringify(await queueApplications(), null, 2)));
+applyCmd.command('approve <id>').description('Approve a tracked job to proceed to prep').action(async (id) => {
+  try { console.log(JSON.stringify(await approveApplication(id), null, 2)); }
+  catch (error) { console.error(chalk.red(error.message)); process.exitCode = 1; }
+});
+applyCmd.command('prep <id>').description('Prepare a review package and tracker row').action(async (id) => {
+  try { console.log(JSON.stringify(await prepApplication(id), null, 2)); }
+  catch (error) { console.error(chalk.red(error.message)); process.exitCode = 1; }
+});
+applyCmd.command('run <id>').description('Open a prepared application for human-in-the-loop review').option('--dry', 'Dry run; never submits').action(async (id, options) => {
+  const { join } = await import('node:path'); const { homedir } = await import('node:os'); const { readFile } = await import('node:fs/promises');
+  const file = join(homedir(), '.qtpi', 'packages', `${id}.json`);
+  try {
+    const result = await runApplication(JSON.parse(await readFile(file, 'utf8')), options);
+    console.log(result.message);
+    if (!result.ok) process.exitCode = 1;
+  } catch (error) { console.error(chalk.red(`Could not load prepared package: ${error.message}`)); process.exitCode = 1; }
+});
 
 program.parse();

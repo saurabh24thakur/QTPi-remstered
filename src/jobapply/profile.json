@@ -1,0 +1,23 @@
+{
+  "name": "Saurabh Singh",
+  "email": "",
+  "phone": "",
+  "location": "",
+  "batch": 2028,
+  "college": "",
+  "degree": "B.Tech CSE",
+  "gpa": "",
+  "nocAvailable": false,
+  "targetLpa": "",
+  "skills": ["JavaScript", "TypeScript", "Node.js", "Python", "React", "AI agents", "LLMs"],
+  "projects": {
+    "QTPi": "https://github.com/saurabh24thakur/QTPi-remstered",
+    "MockMate": "",
+    "VigilPay": "",
+    "The Chaos Engine": "https://github.com/saurabh24thakur/The_Chaos_Engine"
+  },
+  "links": {
+    "github": "https://github.com/saurabh24thakur",
+    "linkedin": ""
+  }
+}
