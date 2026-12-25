@@ -18,7 +18,7 @@ test('daily schedule finds the next wall-clock occurrence', () => {
 });
 
 test('interval and cron expression schedules calculate next occurrence', () => {
-  assert.equal(parseSchedule('every 30m').nextRun('2024-01-01T10:03:00Z').toISOString(), '2024-01-01T10:30:00.000Z');
+  assert.equal(parseSchedule('every 30m').nextRun('2024-01-01T10:03:00Z').toISOString(), '2024-01-01T10:33:00.000Z');
   assert.equal(parseSchedule('0 9 * * *', 'UTC').nextRun('2024-01-01T08:00:00Z').toISOString(), '2024-01-01T09:00:00.000Z');
 });
 

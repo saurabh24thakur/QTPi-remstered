@@ -29,8 +29,12 @@ export function createCronScheduler({ intervalMs = 30_000, now = () => new Date(
     gateway = gatewayInstance;
     if (timer) return;
     if (!booted) {
-      const jobs = await list(); const { missed } = reconcile(jobs, now());
-      for (const job of missed) await fire(job, true);
+      const jobs = await list(); const result = reconcile(jobs, now(), { boot: true });
+      if (result.expired.length) {
+        const { update } = await import('./store.js');
+        for (const job of result.expired) await update(job.id, { onceDone: true, enabled: false, nextRun: null });
+      }
+      for (const job of result.missed) await fire(job, true);
       booted = true;
     }
     timer = setInterval(() => tick().catch((error) => logger.error(`Cron tick failed: ${error.message}`)), intervalMs);

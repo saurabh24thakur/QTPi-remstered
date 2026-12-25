@@ -31,7 +31,7 @@ import {
   gatewayStatus,
 } from '../src/gateway/server.js';
 import * as cronStore from '../src/cron/store.js';
-import { parseSchedule } from '../src/cron/spec.js';
+import { parseSchedule, validateScheduleAtAdd } from '../src/cron/spec.js';
 import { runJob } from '../src/cron/runner.js';
 import { readRuns, formatRuns } from '../src/cron/log.js';
 
@@ -349,10 +349,10 @@ gateway
 
 // Cron specs are edited here; timer execution belongs to the gateway process.
 const cronCmd = program.command('cron').description('Manage scheduled gateway jobs');
-cronCmd.command('add').description('Add a scheduled command').requiredOption('--spec <schedule>', 'daily at 9:00, every 30m, or a five-field cron expression').requiredOption('--cmd <command>', 'QTPi CLI command to run').option('--tz <timezone>', 'IANA time zone', 'UTC').option('--channel <name>', 'Delivery channel name').option('--target <id>', 'Channel recipient/target').action(async (options) => {
+cronCmd.command('add').description('Add a natural-language or cron schedule').requiredOption('--spec <schedule>', 'e.g. tomorrow at 9am, every 30m, or a five-field cron expression').requiredOption('--cmd <command>', 'QTPi CLI command to run').option('--tz <timezone>', 'IANA time zone', Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC').option('--channel <name>', 'Delivery channel name').option('--target <id>', 'Channel recipient/target').action(async (options) => {
   try {
-    parseSchedule(options.spec, options.tz);
-    const job = await cronStore.upsert({ schedule: options.spec, cmd: options.cmd, tz: options.tz, channel: options.channel, channelTarget: options.target });
+    const parsed = validateScheduleAtAdd(parseSchedule(options.spec, options.tz), new Date());
+    const job = await cronStore.upsert({ schedule: options.spec, type: parsed.type, at: parsed.at ?? null, day: parsed.day ?? null, intervalMinutes: parsed.intervalMinutes ?? null, cron: parsed.cron ?? null, tz: parsed.tz, nextRun: parsed.nextRun(new Date()).toISOString(), channel: options.channel, channelTarget: options.target, cmd: options.cmd, onceDone: false });
     console.log(JSON.stringify(job, null, 2));
   } catch (error) { console.error(chalk.red(error.message)); process.exitCode = 1; }
 });

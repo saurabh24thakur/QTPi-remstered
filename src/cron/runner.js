@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { appendRun } from './log.js';
 import * as store from './store.js';
+import { parseSchedule } from './spec.js';
 
 function splitArgs(command) {
   const args = []; const pattern = /"([^"\\]*(?:\\.[^"\\]*)*)"|'([^']*)'|(\S+)/g; let match;
@@ -37,7 +38,12 @@ export async function runJob(job, channel, { missed = false, persist = true } = 
   const durationMs = Date.now() - started;
   if (persist) {
     const latest = await store.get(job.id);
-    await store.update(job.id, { lastStatus: status, lastError: error, runs: (latest?.runs || 0) + 1, misses: (latest?.misses || 0) + (missed ? 1 : 0) });
+    const changes = { lastStatus: status, lastError: error, runs: (latest?.runs || 0) + 1, misses: (latest?.misses || 0) + (missed ? 1 : 0) };
+    if ((latest || job).type === 'once') Object.assign(changes, { onceDone: true, enabled: false, nextRun: null });
+    else {
+      try { changes.nextRun = parseSchedule((latest || job).schedule, (latest || job).tz || 'UTC').nextRun(firedAt).toISOString(); } catch { /* Keep the last persisted nextRun if a legacy spec cannot be parsed. */ }
+    }
+    await store.update(job.id, changes);
   }
   const entry = { jobId: job.id, firedAt, status, missed, error, durationMs };
   await appendRun(entry);

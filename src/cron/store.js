@@ -23,7 +23,7 @@ export async function upsert(input) {
   const jobs = await readJobs();
   const now = new Date().toISOString();
   const index = jobs.findIndex((job) => job.id === input.id);
-  const job = { id: input.id || randomUUID().slice(0, 12), schedule: input.schedule, cmd: input.cmd, tz: input.tz || 'UTC', channel: input.channel || '', channelTarget: input.channelTarget || '', enabled: input.enabled ?? true, lastRun: input.lastRun ?? null, lastStatus: input.lastStatus ?? null, lastError: input.lastError ?? null, runs: input.runs ?? 0, misses: input.misses ?? 0, createdAt: input.createdAt || now, onMissed: input.onMissed || 'run' };
+  const job = { ...input, id: input.id || randomUUID().slice(0, 12), schedule: input.schedule, cmd: input.cmd, tz: input.tz || 'UTC', channel: input.channel || '', channelTarget: input.channelTarget || '', enabled: input.enabled ?? true, lastRun: input.lastRun ?? null, lastStatus: input.lastStatus ?? null, lastError: input.lastError ?? null, runs: input.runs ?? 0, misses: input.misses ?? 0, createdAt: input.createdAt || now, onMissed: input.onMissed || 'run' };
   if (index >= 0) jobs[index] = { ...jobs[index], ...job, id: jobs[index].id, createdAt: jobs[index].createdAt };
   else jobs.push(job);
   await writeJobs(jobs);
