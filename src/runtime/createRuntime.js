@@ -22,6 +22,7 @@ import { loadPlugins } from '../plugins/pluginLoader.js';
 import { addToolSecrets, createRegistry } from '../tools/ToolRegistry.js';
 import { registerFileTools } from '../tools/fileManager.js';
 import { registerTerminalTools } from '../tools/TerminalRunner.js';
+import { registerSandboxTool } from '../tools/sandboxTool.js';
 import { registerGitTools } from '../tools/GitManager.js';
 import { registerSearchTools } from '../tools/searchTool.js';
 import { registerWebSearchTools } from '../tools/webSearchTool.js';
@@ -83,6 +84,7 @@ export function createRuntime({ workingDir, configWrapper, renderer, options = {
   // ── Tool Registry (Hands) ────────────────────────────────────
   registerFileTools(toolRegistry, dir);
   registerTerminalTools(toolRegistry, dir, config);
+  registerSandboxTool(toolRegistry);
   registerGitTools(toolRegistry, dir);
   registerSearchTools(toolRegistry, dir);
 
@@ -125,6 +127,7 @@ export function createRuntime({ workingDir, configWrapper, renderer, options = {
     workingDir: dir,
     skills: skillRegistry,
     approvalHandler: options.approvalHandler,
+    yes: options.yes,
   });
 
   return {

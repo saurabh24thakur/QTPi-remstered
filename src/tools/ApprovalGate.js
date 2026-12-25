@@ -5,6 +5,7 @@ import fs from 'fs';
 import path from 'path';
 
 const DANGEROUS_TOOLS = [
+  'execute', 'deploy', 'rm', 'drop', 'shell', 'webhook',
   'write_file',
   'edit_file',
   'delete_file',
@@ -122,6 +123,11 @@ function showPreview(toolName, args) {
     console.log(chalk.white(`  Command: ${chalk.cyan('$ ' + args.command)}`));
   }
 
+  if (toolName === 'execute') {
+    console.log(chalk.white(`  Code: ${chalk.cyan(String(args.code || '').slice(0, 500))}`));
+    if (args.allowNetwork) console.log(chalk.yellow('  Network access: explicitly enabled'));
+  }
+
   if (toolName === 'git_commit') {
     console.log(chalk.white(`  Message: ${chalk.cyan(args.message)}`));
   }
@@ -221,6 +227,10 @@ function showFullDiff(toolName, args, workingDir) {
 
   if (toolName === 'run_command') {
     console.log(chalk.cyan(`    $ ${args.command}`));
+  }
+
+  if (toolName === 'execute') {
+    console.log(chalk.cyan(`    Code: ${String(args.code || '').slice(0, 500)}`));
   }
 
   if (toolName === 'git_commit') {

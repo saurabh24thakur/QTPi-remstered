@@ -14,6 +14,7 @@ import { createPlanMode } from './modes/PlanMode.js';
 
 // renderer ui
 import { createRenderer } from './ui/Renderer.js';
+import { addAllowedTool } from './core/approvals.js';
 
 
 
@@ -29,7 +30,7 @@ export async function startAgent(options = {}) {
     runtime = await createRuntimeWithPlugins({
       workingDir,
       renderer,
-      options: { memory: options.memory },
+      options: { memory: options.memory, yes: options.yes },
     });
     console.log(chalk.gray(`  Brain connected: ${runtime.provider.name} (${runtime.provider.model})`));
   } catch (error) {
@@ -151,6 +152,16 @@ async function handleSlashCommand(input, context) {
       console.log('\n' + agent.getActionSummary() + '\n');
       break;
 
+    case '/allow-list': {
+      const tool = input.trim().split(/\s+/).slice(1).join(' ');
+      if (!tool) console.log(chalk.yellow('  Usage: /allow-list <tool>\n'));
+      else {
+        try { addAllowedTool(tool); console.log(chalk.green(`  Permanently allow-listed "${tool}".\n`)); }
+        catch (error) { console.log(chalk.red(`  Could not update allow-list: ${error.message}\n`)); }
+      }
+      break;
+    }
+
     case '/memory':
       const memories = memory.recall();
       if (memories) {
@@ -189,6 +200,7 @@ async function handleSlashCommand(input, context) {
       console.log(chalk.white('  /agent   ') + chalk.gray('Switch to Agent mode (default)'));
       console.log(chalk.white('  /actions ') + chalk.gray('Show session actions log'));
       console.log(chalk.white('  /memory  ') + chalk.gray('Show long-term stored memories'));
+      console.log(chalk.white('  /allow-list <tool> ') + chalk.gray('Permanently approve a dangerous tool'));
       console.log(chalk.white('  /clear   ') + chalk.gray('Clear short-term chat history'));
       console.log(chalk.white('  /index   ') + chalk.gray('Index repository into Qdrant'));
       console.log(chalk.white('  /exit    ') + chalk.gray('Quit QTPI\n'));

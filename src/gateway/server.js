@@ -104,6 +104,7 @@ export async function createGateway({ workingDir, configWrapper, renderer, optio
         || ((toolName, args) => (activeChannel
           ? activeChannel.requestApproval(toolName, args)
           : Promise.resolve('rejected'))),
+      yes: options.yes,
     },
   };
 
