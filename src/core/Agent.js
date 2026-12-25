@@ -4,6 +4,8 @@ import { createActionTracker } from './ActionTracker.js';
 import { executeTool, getToolDefinitions } from '../tools/ToolRegistry.js';
 import { needsApproval, askUserApproval } from '../tools/ApprovalGate.js';
 import { formatSkillCatalog } from '../skills/skillContext.js';
+import { summarizeConversation } from '../memory/summarize.js';
+import { randomUUID } from 'node:crypto';
 
 
 export function createAgent({ provider, tools, memory, renderer, config, workingDir, skills, approvalHandler }) {
@@ -12,6 +14,7 @@ export function createAgent({ provider, tools, memory, renderer, config, working
   // `let` (not `const`) so the gateway can swap in a per-sender
   // conversation via setConversation() — one agent, many isolated chats.
   let conversation = createConversation(50);
+  let sessionId = randomUUID();
 
   // Action tracker (logs to .qtpi/actions.log)
   const tracker = createActionTracker(workingDir);
@@ -30,8 +33,6 @@ export function createAgent({ provider, tools, memory, renderer, config, working
 
  
   function buildSystemPrompt() {
-    const pastMemories = memory ? memory.recall() : '';
-
     // Level-1 skill catalog (name + description only) — keeps the base
     // prompt small while telling the model which skills it can load.
     const skillCatalog = skills && skills.enabled ? formatSkillCatalog(skills) : '';
@@ -51,7 +52,7 @@ You can also search the public web (web_search) and fetch/crawl web pages (web_c
 ## Project Context
 - Working Directory: ${workingDir}
 
-${pastMemories ? `## Long-Term Memory (Past Sessions)\n${pastMemories}` : '## Memory: First session on this project.'}${skillCatalog ? `\n\n${skillCatalog}` : ''}`;
+${memory ? 'Relevant persistent memory is added to each user ask when it matches.' : '## Memory: Disabled.'}${skillCatalog ? `\n\n${skillCatalog}` : ''}`;
   }
 
 
@@ -62,7 +63,8 @@ ${pastMemories ? `## Long-Term Memory (Past Sessions)\n${pastMemories}` : '## Me
   async function run(userMessage) {
 
     // Record user input in short-term memory
-    conversation.addUserMessage(userMessage);
+    const remembered = memory?.buildContext?.(userMessage) || '';
+    conversation.addUserMessage(remembered ? `${userMessage}\n\n${remembered}` : userMessage);
 
     let iterations = 0;
 
@@ -178,17 +180,9 @@ ${pastMemories ? `## Long-Term Memory (Past Sessions)\n${pastMemories}` : '## Me
 
  
   async function endSession() {
-    const sessionActions = tracker.getActions();
-
-    if (sessionActions.length > 0 && memory) {
-      const toolNames = sessionActions
-        .filter(a => a.type === 'tool_call')
-        .map(a => a.details.tool);
-
-      const uniqueTools = [...new Set(toolNames)];
-      const summary = `Session: ${sessionActions.length} actions taken. Tools used: ${uniqueTools.join(', ') || 'none'}`;
-
-      memory.saveSessionSummary(summary);
+    if (memory) {
+      const summary = summarizeConversation(conversation.getMessages(), { sessionId });
+      if (summary.text) memory.saveSessionSummary(summary, sessionId);
     }
   }
 
@@ -203,6 +197,7 @@ ${pastMemories ? `## Long-Term Memory (Past Sessions)\n${pastMemories}` : '## Me
 
   function setConversation(next) {
     conversation = next;
+    sessionId = randomUUID();
     initializeSystemPrompt();
     return conversation;
   }

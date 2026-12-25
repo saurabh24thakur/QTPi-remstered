@@ -107,8 +107,8 @@ export function createRuntime({ workingDir, configWrapper, renderer, options = {
   registerRepoSearchTool(toolRegistry, config, provider);
 
   // ── Memory ───────────────────────────────────────────────────
-  const memory = createLongTermMemory(dir);
-  if (options.memory !== false) {
+  const memory = options.memory === false ? null : createLongTermMemory(dir);
+  if (memory) {
     memory.registerMemoryTools(toolRegistry);
   }
 

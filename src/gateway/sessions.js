@@ -78,6 +78,7 @@ export function createSessionManager({
       createdAt: timestamp,
       lastUsedAt: timestamp,
       messageCount: 0,
+      summarizedMessageCount: 0,
     };
   }
 

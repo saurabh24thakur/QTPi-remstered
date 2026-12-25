@@ -175,6 +175,16 @@ export function createGateway({ workingDir, configWrapper, renderer, options = {
         // A channel that fails to stop must not block the others.
       }
     }
+    if (runtime.agent?.setConversation && runtime.agent?.endSession) {
+      for (const session of sessions.list()) {
+        if (session.messageCount <= (session.summarizedMessageCount || 0)) continue;
+        try {
+          runtime.agent.setConversation(session.conversation);
+          await runtime.agent.endSession();
+          session.summarizedMessageCount = session.messageCount;
+        } catch { /* Memory persistence must not block gateway shutdown. */ }
+      }
+    }
     channels.clear();
     started = false;
   }

@@ -34,6 +34,8 @@ import * as cronStore from '../src/cron/store.js';
 import { parseSchedule, validateScheduleAtAdd } from '../src/cron/spec.js';
 import { runJob } from '../src/cron/runner.js';
 import { readRuns, formatRuns } from '../src/cron/log.js';
+import { rememberFact, forgetFact } from '../src/memory/facts.js';
+import { buildContext } from '../src/memory/inject.js';
 
 const program = new Command();
 
@@ -374,6 +376,20 @@ cronCmd.command('run <id>').description('Run a cron job now (manual fire)').acti
   if (!job) { console.error(chalk.red(`Unknown cron job: ${id}`)); process.exitCode = 1; return; }
   const result = await runJob(job, null);
   if (result.status !== 'ok') process.exitCode = 1;
+});
+
+const memoryCmd = program.command('memory').description('Remember and recall persistent facts');
+memoryCmd.command('remember <key> <value>').description('Store or update a fact').action((key, value) => {
+  try { console.log(JSON.stringify(rememberFact(key, value), null, 2)); }
+  catch (error) { console.error(chalk.red(error.message)); process.exitCode = 1; }
+});
+memoryCmd.command('recall <query>').description('Find relevant facts and conversation summaries').action((query) => {
+  const context = buildContext(query);
+  console.log(context || 'No relevant memories found.');
+});
+memoryCmd.command('forget <key>').description('Remove a stored fact').action((key) => {
+  if (forgetFact(key)) console.log(`Forgot "${key}".`);
+  else console.log(`No memory found for "${key}".`);
 });
 
 program.parse();
