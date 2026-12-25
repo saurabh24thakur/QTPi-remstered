@@ -38,7 +38,7 @@ test('skill matching uses whole tokens (java does not match javascript)', () => 
 });
 
 test('agent job returns the prescribed AI answers', () => {
-  const answers = generateAnswers({ title: 'AI Agent Engineer', skills: [], requirements: [], responsibilities: [] }, { skills: [], projects: {} });
+  const answers = generateAnswers({ title: 'AI Agent Engineer', skills: [], requirements: [], responsibilities: ['Build AI agents'] }, { skills: [], projects: {} });
   assert.equal(answers[0].a, 'Yes');
   assert.match(answers[1].a, /Anthropic API \(Claude\)/);
   assert.match(answers[2].a, /QTPi-remstered/);

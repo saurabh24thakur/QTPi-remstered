@@ -2,7 +2,7 @@ const AGENT_TOOLS = 'OpenAI API, Anthropic API (Claude), Google Gemini API, Lang
 const REPOSITORIES = 'https://github.com/saurabh24thakur/QTPi-remstered and https://github.com/saurabh24thakur/The_Chaos_Engine';
 export function generateAnswers(job, profile) {
   const jd = [...(job.skills ?? []), ...(job.requirements ?? []), ...(job.responsibilities ?? []), job.title, job.notes].join(' ').toLowerCase();
-  if (/\b(agent|agentic|llm agent|tool call)\b/.test(jd)) return [
+  if (/\b(?:agents?|agentic|llm agents?|tool calls?)\b/.test(jd)) return [
     { q: 'Have you built AI agents?', a: 'Yes' },
     { q: 'Name AI tools used', a: AGENT_TOOLS },
     { q: 'Repository', a: REPOSITORIES },
