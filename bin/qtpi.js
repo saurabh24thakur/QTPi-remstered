@@ -23,7 +23,7 @@ import { resolveJobs } from '../src/automation/jobStore.js';
 import { createVectorStore } from '../src/rag/VectorStore.js';
 import { indexRepository } from '../src/rag/Indexer.js';
 import { createProvider } from '../src/providers/ProviderFactory.js';
-import { approve as approveApplication, intake as intakeApplication, prep as prepApplication, queue as queueApplications, scan as scanApplications } from '../src/jobapply/pipeline.js';
+import { approve as approveApplication, intake as intakeApplication, prep as prepApplication, queue as queueApplications, scan as scanApplications, slugJobId } from '../src/jobapply/pipeline.js';
 import { loadJobs as loadApplicationJobs } from '../src/jobapply/store.js';
 import { scoreFit } from '../src/jobapply/fit.js';
 import { profile as applicationProfile } from '../src/jobapply/prepare.js';
@@ -584,8 +584,10 @@ applyCmd.command('prep <id>').description('Prepare a review package and tracker 
 });
 applyCmd.command('run <id>').description('Open a prepared application for human-in-the-loop review').option('--dry', 'Dry run; never submits').action(async (id, options) => {
   const { join } = await import('node:path'); const { homedir } = await import('node:os'); const { readFile } = await import('node:fs/promises');
-  const file = join(homedir(), '.qtpi', 'packages', `${id}.json`);
   try {
+    const job = (await loadApplicationJobs()).find((entry) => entry.id === id || slugJobId(entry) === id);
+    if (!job) throw new Error(`Unknown job id: ${id}`);
+    const file = join(homedir(), '.qtpi', 'packages', `${job.id}.json`);
     const result = await runApplication(JSON.parse(await readFile(file, 'utf8')), options);
     console.log(result.message);
     if (!result.ok) process.exitCode = 1;

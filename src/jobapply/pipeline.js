@@ -4,6 +4,10 @@ import { profile, jobId, preparePackage } from './prepare.js';
 import { cardFromUrl, DEFAULT_SOURCES } from './sources.js';
 import { loadJobs, saveJobs } from './store.js';
 
+export function slugJobId(job) {
+  return `${job.company}-${job.title}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
 export async function intake(card) {
   const normalized = parseJobCard(card);
   const id = jobId(normalized);
@@ -36,7 +40,7 @@ export async function approve(id) {
 }
 export async function prep(id) {
   const jobs = await loadJobs();
-  const job = jobs.find((entry) => entry.id === id);
+  const job = jobs.find((entry) => entry.id === id || slugJobId(entry) === id);
   if (!job) throw new Error(`Unknown job id: ${id}`);
   if (!job.approved) throw new Error('Approve this job before preparing an application package.');
   return preparePackage(job);
