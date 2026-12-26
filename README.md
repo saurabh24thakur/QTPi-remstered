@@ -808,9 +808,10 @@ sessions. See [`docs/PLUGINS.md`](docs/PLUGINS.md).
 ### 🔒 Security controls
 
 Ask mode filters tool access by capability, tool output is redacted before it
-enters the model conversation, and optional Linux bubblewrap sandboxing is
-available for shell commands. See [`docs/SECURITY.md`](docs/SECURITY.md) for
-limits and configuration.
+enters the model conversation, and execution commands require approval. The
+JavaScript runner denies ordinary filesystem access; optional Linux bubblewrap
+sandboxing is available for shell commands. See [`docs/SECURITY.md`](docs/SECURITY.md)
+for limits and configuration.
 
 For a feature-by-feature summary against the last committed version, see
 [`docs/CHANGELOG.md`](docs/CHANGELOG.md).

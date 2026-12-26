@@ -25,6 +25,18 @@ On other platforms shell execution fails closed while sandboxing is enabled.
 The default is `false` to preserve existing behavior. This is an optional
 execution restriction, not a general process/container isolation boundary.
 
+The `qtpi execute <code>` JavaScript runner starts Node with `--permission` and
+does not grant filesystem read or write access. This blocks ordinary
+`node:fs` operations while the existing guards block network and child-process
+access. Node describes its permission model as a seat belt rather than a
+security boundary, and other APIs may expose resources outside those checks;
+use an OS container to run hostile code.
+
+`qtpi execute --command "npm test"` routes shell commands through the existing
+`run_command` tool and its approval gate. Shell commands use bubblewrap only
+when `QTPI_SANDBOX_ENABLED=true` on Linux; otherwise they run with the current
+user's normal filesystem and network access.
+
 ## Control UI
 
 The dashboard accepts only loopback host values, checks the request Host and

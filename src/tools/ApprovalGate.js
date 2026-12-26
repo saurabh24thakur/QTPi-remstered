@@ -3,15 +3,7 @@ import inquirer from 'inquirer';
 import { diffLines } from 'diff';
 import fs from 'fs';
 import path from 'path';
-
-const DANGEROUS_TOOLS = [
-  'execute', 'deploy', 'rm', 'drop', 'shell', 'webhook',
-  'write_file',
-  'edit_file',
-  'delete_file',
-  'run_command',
-  'git_commit',
-];
+import { isDangerousTool } from '../core/approvals.js';
 
 
 let approveAllMode = false;
@@ -19,7 +11,7 @@ let approveAllMode = false;
 
 
 export function needsApproval(toolName) {
-  return DANGEROUS_TOOLS.includes(toolName);
+  return isDangerousTool(toolName);
 }
 
 
