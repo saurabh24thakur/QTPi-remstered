@@ -102,7 +102,7 @@ export function createTelegramChannel({ token } = {}) {
 // Backward-compatible entry point used by bin/qtpi.js. Builds the
 // shared runtime, binds the Telegram channel to it, and launches.
 // ──────���──────────────────────────────────────────────────────
-export async function startTelegramBot(botToken, configData) {
+export async function startTelegramBot(botToken, configData, options = {}) {
   const workingDir = process.cwd();
   console.log(chalk.magenta('\n  🤖 Initializing QTPI Telegram Bot...\n'));
 
@@ -121,6 +121,7 @@ export async function startTelegramBot(botToken, configData) {
     configWrapper,
     renderer,
     options: {
+      yes: options.yes,
       approvalHandler: (toolName, args) => channel.requestApproval(toolName, args),
     },
   });

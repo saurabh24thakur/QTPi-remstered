@@ -1,4 +1,7 @@
 
+import { authorizeTool } from '../core/approvals.js';
+import { askUserApproval } from './ApprovalGate.js';
+
 export function createRegistry() {
   const registry = new Map();
   Object.defineProperty(registry, 'secrets', { value: new Set() });
@@ -65,7 +68,7 @@ export function getToolDefinitions(registry) {
 
 
 
-export async function executeTool(registry, name, args) {
+export async function executeTool(registry, name, args, options = {}) {
 
   // Look up the tool
   const tool = registry.get(name);
@@ -74,6 +77,14 @@ export async function executeTool(registry, name, args) {
     const available = Array.from(registry.keys()).join(', ');
     return redactToolOutput(registry, `Error: Unknown tool "${name}". Available tools: ${available}`);
   }
+
+  const authorization = await authorizeTool(name, args, {
+    yes: options.yes,
+    approvalHandler: options.approvalHandler,
+    ask: options.ask || askUserApproval,
+    workingDir: options.workingDir,
+  });
+  if (!authorization.approved) return JSON.stringify(authorization);
 
   // Run the handler
   try {

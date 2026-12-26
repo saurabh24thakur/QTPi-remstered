@@ -2,11 +2,10 @@
 import { createConversation } from '../memory/ConversationHistory.js';
 import { createActionTracker } from './ActionTracker.js';
 import { createCapabilityRegistry, executeTool, getToolDefinitions } from '../tools/ToolRegistry.js';
-import { needsApproval, askUserApproval } from '../tools/ApprovalGate.js';
 import { formatSkillCatalog } from '../skills/skillContext.js';
 
 
-export function createAgent({ provider, tools, memory, renderer, config, workingDir, skills, approvalHandler }) {
+export function createAgent({ provider, tools, memory, renderer, config, workingDir, skills, approvalHandler, yes = false }) {
   let currentRenderer = renderer;
 
   // `approvalHandler` is swap-in-able: the gateway sets a per-channel
@@ -139,27 +138,12 @@ ${pastMemories ? `## Long-Term Memory (Past Sessions)\n${pastMemories}` : '## Me
 
           let toolResult = '';
 
-          // ═══ APPROVAL GATE CHECK ═══
-          if (!runTools?.has(toolCall.name)) {
-            // Reject hidden/disallowed tools before any approval prompt.
-            toolResult = await executeTool(runTools, toolCall.name, toolCall.arguments);
-          } else if (needsApproval(toolCall.name)) {
-            // A channel (Telegram, webhook, …) can supply its own approval
-            // handler; otherwise fall back to the interactive terminal gate.
-            const approval = currentApprovalHandler
-              ? await currentApprovalHandler(toolCall.name, toolCall.arguments)
-              : await askUserApproval(toolCall.name, toolCall.arguments, workingDir);
-
-            if (approval === 'rejected') {
-              toolResult = '❌ Action rejected by user. Do not try this action again. Find another approach or ask the user.';
-            } else {
-              // Approved → execute tool
-              toolResult = await executeTool(runTools, toolCall.name, toolCall.arguments);
-            }
-          } else {
-            // Safe tool → execute immediately
-            toolResult = await executeTool(runTools, toolCall.name, toolCall.arguments);
-          }
+          // The dispatcher enforces approvals immediately before handler execution.
+          toolResult = await executeTool(runTools, toolCall.name, toolCall.arguments, {
+            approvalHandler: currentApprovalHandler,
+            workingDir,
+            yes,
+          });
           throwIfAborted();
 
           // Render tool completion

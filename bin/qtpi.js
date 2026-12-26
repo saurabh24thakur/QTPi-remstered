@@ -34,6 +34,9 @@ import {
   removePidFile,
   gatewayStatus,
 } from '../src/gateway/server.js';
+import { createRegistry, executeTool } from '../src/tools/ToolRegistry.js';
+import { registerSandboxTool } from '../src/tools/sandboxTool.js';
+import { addAllowedTool, listAllowedTools, removeAllowedTool } from '../src/core/approvals.js';
 
 const program = new Command();
 
@@ -281,7 +284,7 @@ gateway
 
     let gw;
     try {
-      gw = await createGateway({ workingDir: process.cwd(), configWrapper });
+      gw = await createGateway({ workingDir: process.cwd(), configWrapper, options: { yes: options.yes } });
       await gw.start();
     } catch (error) {
       console.log(chalk.red(`  ❌ Gateway failed to start: ${error.message}\n`));
@@ -548,5 +551,31 @@ jobsCmd
 
     try { await runtime.agent.endSession(); } catch { /* best-effort */ }
   });
+
+program.command('execute <code>')
+  .description('Execute JavaScript in an isolated child process')
+  .option('--allow-network', 'Allow network access in the sandbox')
+  .option('--yes', 'Skip approval for this command')
+  .action(async (code, options) => {
+    const registry = createRegistry();
+    registerSandboxTool(registry);
+    const raw = await executeTool(registry, 'execute', { code, allowNetwork: options.allowNetwork }, { yes: options.yes, workingDir: process.cwd() });
+    try {
+      const result = JSON.parse(raw);
+      console.log(JSON.stringify(result, null, 2));
+      if (result.approved === false || (typeof result.exit === 'number' && result.exit !== 0)) process.exitCode = 1;
+    } catch { console.log(raw); }
+  });
+
+const approvalsCmd = program.command('approvals').description('Manage permanent dangerous-tool approvals');
+approvalsCmd.command('list').description('List allow-listed tools').action(() => console.log(JSON.stringify(listAllowedTools(), null, 2)));
+approvalsCmd.command('add <tool>').description('Permanently allow a tool').action((tool) => {
+  try { console.log(JSON.stringify(addAllowedTool(tool), null, 2)); }
+  catch (error) { console.error(chalk.red(error.message)); process.exitCode = 1; }
+});
+approvalsCmd.command('remove <tool>').description('Remove a permanent tool approval').action((tool) => {
+  if (removeAllowedTool(tool)) console.log(`Removed ${tool} from the allow-list.`);
+  else console.log(`${tool} was not allow-listed.`);
+});
 
 program.parse();
