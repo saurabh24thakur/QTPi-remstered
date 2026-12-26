@@ -36,6 +36,7 @@ import {
 } from '../src/gateway/server.js';
 import { createRegistry, executeTool } from '../src/tools/ToolRegistry.js';
 import { registerSandboxTool } from '../src/tools/sandboxTool.js';
+import { registerTerminalTools } from '../src/tools/TerminalRunner.js';
 import { addAllowedTool, listAllowedTools, removeAllowedTool } from '../src/core/approvals.js';
 
 const program = new Command();
@@ -552,14 +553,25 @@ jobsCmd
     try { await runtime.agent.endSession(); } catch { /* best-effort */ }
   });
 
-program.command('execute <code>')
-  .description('Execute JavaScript in an isolated child process')
+program.command('execute [code]')
+  .description('Run JavaScript in the sandbox, or a shell command with --command')
+  .option('-c, --command <shell-command>', 'Run a shell command through the run_command tool')
   .option('--allow-network', 'Allow network access in the sandbox')
   .option('--yes', 'Skip approval for this command')
   .action(async (code, options) => {
     const registry = createRegistry();
+    const workingDir = process.cwd();
+    if (options.command && code) throw new Error('Pass JavaScript source or --command, not both.');
+    if (options.command) {
+      registerTerminalTools(registry, workingDir, { get: getConfig });
+      const raw = await executeTool(registry, 'run_command', { command: options.command }, { yes: options.yes, workingDir });
+      console.log(raw);
+      if (raw.startsWith('❌') || raw.startsWith('⛔')) process.exitCode = 1;
+      return;
+    }
+    if (!code) throw new Error('Provide JavaScript source or use --command <shell-command>.');
     registerSandboxTool(registry);
-    const raw = await executeTool(registry, 'execute', { code, allowNetwork: options.allowNetwork }, { yes: options.yes, workingDir: process.cwd() });
+    const raw = await executeTool(registry, 'execute', { code, allowNetwork: options.allowNetwork }, { yes: options.yes, workingDir });
     try {
       const result = JSON.parse(raw);
       console.log(JSON.stringify(result, null, 2));

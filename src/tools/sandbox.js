@@ -61,7 +61,9 @@ export async function executeSandboxed(code, options = {}) {
       if (!Number.isFinite(memory)) throw new TypeError('memoryMb must be a finite number.');
       args.push(`--max-old-space-size=${Math.floor(memory)}`);
     }
-    args.push('--input-type=module', '-e', `${isolationGuard}${allowNetwork ? '' : networkGuard}\n${code}`);
+    // Node's permission model denies filesystem access unless explicitly allowed.
+    // Keep this sandbox file-free by default; callers do not receive any fs grants.
+    args.push('--permission', '--input-type=module', '-e', `${isolationGuard}${allowNetwork ? '' : networkGuard}\n${code}`);
     return await new Promise((resolve) => {
       let stdout = ''; let stderr = ''; let timedOut = false; let settled = false;
       const capState = { bytes: 0, truncated: false };
