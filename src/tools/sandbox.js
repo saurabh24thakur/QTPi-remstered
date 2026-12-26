@@ -71,7 +71,7 @@ export async function executeSandboxed(code, options = {}) {
       } catch (error) {
         resolve({ stdout: '', stderr: error.message, exit: 1 }); return;
       }
-      const timer = setTimeout(() => { timedOut = true; child.kill(); }, timeout);
+      const timer = setTimeout(() => { timedOut = true; child.kill('SIGKILL'); }, timeout);
       child.stdout.on('data', (chunk) => { stdout = appendCapped(stdout, chunk, capState); });
       child.stderr.on('data', (chunk) => { stderr = appendCapped(stderr, chunk, capState); });
       child.once('error', (error) => {
